@@ -226,6 +226,19 @@ def collect(output, mode, jobs, frozen, workers):
 
 
 def summarize(trials, points, output):
+    # Child processes can load the JIT cache on their first decode. Omit the
+    # first physical block of every trial from both timing averages only.
+    folder = output / "A_ids_video"
+    timing = {}
+    with (folder / "blocks.csv").open(encoding="utf-8") as file:
+        for row in csv.DictReader(file):
+            if row["frame"] == "0" and row["block"] == "0":
+                continue
+            key = (row["sequence"], float(row["p_i"]), int(row["L"]), int(row["seed"]))
+            values = timing.setdefault(key, [0, 0, 0])
+            values[0] += 1
+            values[1] += int(row["decoder_cpu_ns"])
+            values[2] += int(row["decoder_wall_ns"])
     rows = []
     for sequence, point in product(SEQUENCES, points):
         paired = [[row for row in trials if row["sequence"] == sequence and row["p_i"] == point
@@ -243,6 +256,8 @@ def summarize(trials, points, output):
             def total(key):
                 return sum(r[key] for r in trial_rows)
             blocks, frames = total("blocks"), total("frames")
+            measured = [timing[sequence, point, row["L"], row["seed"]] for row in trial_rows]
+            timed_blocks, cpu_ns, wall_ns = map(sum, zip(*measured, strict=True))
             rows.append({"sequence": sequence, "p_i": point, "p_d": point, "p_s": P_S,
                          "L": trial_rows[0]["L"], "seeds": len(trial_rows), "blocks": blocks,
                          "block_errors": total("block_errors"), "bler": total("block_errors") / blocks,
@@ -252,9 +267,15 @@ def summarize(trials, points, output):
                          "application_fill_rate": total("application_filled") / frames,
                          "y_psnr_db_pooled": pooled_psnr([r["y_mse"] for r in trial_rows]),
                          "y_ssim_mean": total("y_ssim_mean") / len(trial_rows),
-                         "ms_cpu_per_block": total("decode_cpu_ns") / blocks / 1e6,
-                         "ms_wall_per_block": total("decode_wall_ns") / blocks / 1e6, **comparison})
-    save_csv(output / "A_ids_video" / "summary.csv", rows)
+                         "timed_blocks": timed_blocks, "ms_cpu_per_block": cpu_ns / timed_blocks / 1e6,
+                         "ms_wall_per_block": wall_ns / timed_blocks / 1e6, **comparison})
+    save_csv(folder / "summary.csv", rows)
+    config_file = folder / "config.json"
+    config = json.loads(config_file.read_text(encoding="utf-8"))
+    config["decoder_timing"] = ("Single block per call; thread CPU and wall time measured around IDS decode only. "
+                                "Order alternates per block. Summary timing excludes the first physical block "
+                                "of every trial for both list sizes to account for possible JIT cache loading.")
+    save_json(config_file, config)
 
 
 def main():
@@ -263,7 +284,20 @@ def main():
     parser.add_argument("--workers", type=int, default=min(6, os.cpu_count() or 1))
     parser.add_argument("--pilot-only", action="store_true")
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--summarize-only", action="store_true",
+                        help="Recompute the formal summary from existing trial and block CSVs.")
     args = parser.parse_args()
+    output = args.out.resolve()
+    folder = output / "A_ids_video"
+    config_file = folder / "config.json"
+    if args.summarize_only:
+        points = json.loads(config_file.read_text(encoding="utf-8"))["formal_points"]
+        keys = ("p_i", "p_d", "p_s", "y_mse", "y_psnr_db_pooled", "y_ssim_mean")
+        with (folder / "trials.csv").open(encoding="utf-8") as file:
+            summary_rows = [{k: v if k == "sequence" else float(v) if k in keys else int(v)
+                             for k, v in row.items()} for row in csv.DictReader(file)]
+        summarize(summary_rows, points, output)
+        return
     frozen = np.ones(N, dtype=bool)
     source_config = json.loads(INFO_CONFIG.read_text(encoding="utf-8"))
     frozen[source_config["info_indices"]] = False
@@ -271,10 +305,7 @@ def main():
     verify(frozen)
     if args.verify:
         return
-    output = args.out.resolve()
-    folder = output / "A_ids_video"
     folder.mkdir(exist_ok=True)
-    config_file = folder / "config.json"
     if config_file.exists():
         config = json.loads(config_file.read_text(encoding="utf-8"))
         points = config["formal_points"]

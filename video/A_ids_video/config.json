@@ -324,6 +324,6 @@
   "numba": "0.61.2",
   "crc": "CRC-16/CCITT-FALSE per VCL NAL, including NAL header; excluded from list selection",
   "fragmentation": "MSB-first, 256 bits per block; last block zero-padded. Annex B start codes, all non-VCL, block indices and NAL lengths travel reliably.",
-  "decoder_timing": "Single block per call, JIT verified before timing; thread CPU and wall time measured around IDS decode only. Order alternates per block.",
+  "decoder_timing": "Single block per call; thread CPU and wall time measured around IDS decode only. Order alternates per block. Summary timing excludes the first physical block of every trial for both list sizes to account for possible JIT cache loading.",
   "internal_concealment": "Per-picture decoder-internal concealment cannot be identified conclusively. Only actual output and application fill are flagged."
 }
