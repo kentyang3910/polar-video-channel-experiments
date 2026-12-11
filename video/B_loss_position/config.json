@@ -1,0 +1,25 @@
+{
+  "sequence": "foreman",
+  "frames": 64,
+  "fps": "30000/1001",
+  "drop_vcl_at_zero_based_frames": [
+    17,
+    31
+  ],
+  "target_gop": [
+    16,
+    31
+  ],
+  "next_idr": 32,
+  "ffmpeg": "ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+  "x265": "x265 [info]: HEVC encoder version 4.3+107-0aa41217",
+  "decoder_options": [
+    "-threads",
+    "1",
+    "-ec",
+    "guess_mvs+deblock+favor_inter"
+  ],
+  "alignment": "FFprobe packet byte positions mapped to original VCL IDs",
+  "concealment": "Decoder output kept; missing display slots copy the previous output or start at neutral gray.",
+  "internal_concealment": "Per-picture internal FFmpeg recovery cannot be classified from emitted frames."
+}

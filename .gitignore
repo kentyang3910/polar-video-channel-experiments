@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*.nb[ci]
+.venv/
+.idea/
+video/shared/source/
+video/A_ids_video/checkpoints/
+*.yuv
+*.part
+.*progress*.json
+.N*_*dB.json
