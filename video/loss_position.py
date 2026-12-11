@@ -36,8 +36,9 @@ def plot(rows, output):
         bottom.set_ylabel("Y-MSE vs clean HEVC")
         bottom.set_xlabel("Original display frame (zero-based)")
         bottom.set_xticks([15, 17, 20, 24, 28, 31, 32, 33])
-        top.legend(loc="lower left", ncols=3, frameon=True, fancybox=False, framealpha=1)
-        fig.suptitle("Foreman QCIF: effect of one missing P picture", fontsize=11)
+        top.legend(loc="center", bbox_to_anchor=(0.61, 0.54), ncols=3,
+                   frameon=True, fancybox=False, framealpha=1)
+        fig.suptitle("Effect of one missing P picture in Foreman QCIF", fontsize=11)
         fig.savefig(output / "loss_position.png", dpi=600)
         plt.close(fig)
 
